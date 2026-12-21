@@ -8,6 +8,8 @@ on:
       - 'web/public/**'
       - '.pa11yci'
       - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/run-public-a11y.mjs'
       - '.github/workflows/accessibility.yml'
   # Run on pull requests
   pull_request:
@@ -15,6 +17,8 @@ on:
       - 'web/public/**'
       - '.pa11yci'
       - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/run-public-a11y.mjs'
       - '.github/workflows/accessibility.yml'
   # Manual trigger for debugging
   workflow_dispatch:
@@ -30,7 +34,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Cache npm packages
@@ -44,6 +48,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Install pinned Chrome for Testing
+        run: npx --no-install puppeteer browsers install chrome
 
       - name: Create screenshots directory
         run: mkdir -p pa11y-screenshots
@@ -85,23 +92,35 @@ jobs:
         id: chrome-path
         run: |
           # Get Chrome path from puppeteer's bundled installation
-          CHROME_PATH=$(node -e "console.log(require('puppeteer').executablePath())" 2>/dev/null || echo "")
+          CHROME_PATH=$(node --input-type=module -e "console.log(await (await import('puppeteer')).default.executablePath())" 2>/dev/null || echo "")
           if [ -z "$CHROME_PATH" ] || [ ! -f "$CHROME_PATH" ]; then
-            echo "Puppeteer Chrome not found, skipping Lighthouse"
-            echo "found=false" >> $GITHUB_OUTPUT
+            echo "::error::Puppeteer Chrome not found"
+            exit 1
           else
             echo "Found Chrome at: $CHROME_PATH"
             echo "path=$CHROME_PATH" >> $GITHUB_OUTPUT
             echo "found=true" >> $GITHUB_OUTPUT
           fi
 
-      - name: Run pa11y-ci (WCAG2AA)
+      - name: Verify both accessibility engines detect a failing fixture
+        run: |
+          FIXTURE=web/public/__audit_negative_control.html
+          (set -o noclobber; cat > "$FIXTURE" <<'EOF'
+          <!doctype html><html lang="en"><head><title>Audit control</title></head>
+          <body><main><img id="a11y-negative-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="></main></body></html>
+          EOF
+          )
+          trap 'rm -f "$FIXTURE"' EXIT
+          npm run test:a11y -- --negative-control
+        timeout-minutes: 2
+
+      - name: Run Pa11y (WCAG2AA)
         run: |
           # Use puppeteer's Chrome for pa11y
           if [ "${{ steps.chrome-path.outputs.found }}" == "true" ]; then
             export CHROME_PATH="${{ steps.chrome-path.outputs.path }}"
           fi
-          npx pa11y-ci
+          npm run test:a11y
         timeout-minutes: 5
         continue-on-error: true
         id: pa11y
@@ -170,7 +189,7 @@ jobs:
 
           # Check pa11y result
           if [ "${{ steps.pa11y.outcome }}" == "failure" ]; then
-            echo "::error::pa11y-ci found WCAG 2.1 AA violations"
+            echo "::error::Pa11y found WCAG 2.1 AA violations"
             FAILED=true
           fi
 
