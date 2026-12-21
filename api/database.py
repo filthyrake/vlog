@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import sqlalchemy as sa
 from databases import Database
 
+from api.db_urls import sync_database_url
 from config import DATABASE_URL
 
 logger = logging.getLogger(__name__)
@@ -2016,7 +2017,7 @@ def create_tables():
     Create database tables directly using SQLAlchemy metadata.
     This creates all tables if they don't exist.
     """
-    engine = sa.create_engine(DATABASE_URL)
+    engine = sa.create_engine(sync_database_url(DATABASE_URL))
     metadata.create_all(engine)
     engine.dispose()
 

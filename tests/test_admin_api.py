@@ -27,6 +27,7 @@ from api.database import (
     worker_api_keys,
     workers,
 )
+from api.db_urls import sync_database_url
 from api.enums import TranscriptionStatus, VideoStatus
 from api.errors import is_unique_violation
 
@@ -1890,7 +1891,7 @@ def _sync_engine(test_db_url: str):
     body binds a coroutine to a second loop and asyncpg fails with "attached to
     a different loop", so seed rows over a synchronous connection instead.
     """
-    return sa.create_engine(test_db_url, isolation_level="AUTOCOMMIT")
+    return sa.create_engine(sync_database_url(test_db_url), isolation_level="AUTOCOMMIT")
 
 
 def seed_admin_session(test_db_url: str, expires_in: timedelta = timedelta(hours=1)) -> str:
