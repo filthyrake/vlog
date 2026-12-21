@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 # Import the project's database metadata and config
 from api.database import metadata as target_metadata
+from api.db_urls import sync_database_url
 from config import DATABASE_URL
 
 # this is the Alembic Config object, which provides
@@ -34,7 +35,7 @@ def run_migrations_offline() -> None:
     Calls to context.execute() here emit the given string to the
     script output.
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = sync_database_url(config.get_main_option("sqlalchemy.url"))
 
     # Use batch mode for SQLite (required for ALTER operations)
     # PostgreSQL doesn't need this but it doesn't hurt
@@ -58,14 +59,16 @@ def run_migrations_online() -> None:
     In this scenario we need to create an Engine
     and associate a connection with the context.
     """
+    section = config.get_section(config.config_ini_section, {})
+    section["sqlalchemy.url"] = sync_database_url(section["sqlalchemy.url"])
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
 
     with connectable.connect() as connection:
-        url = config.get_main_option("sqlalchemy.url")
+        url = sync_database_url(config.get_main_option("sqlalchemy.url"))
 
         # Use batch mode for SQLite (required for ALTER operations)
         # PostgreSQL doesn't need this but it doesn't hurt

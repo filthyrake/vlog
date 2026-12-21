@@ -34,6 +34,7 @@ from api.database import (  # noqa: E402
     video_tags,
     videos,
 )
+from api.db_urls import sync_database_url  # noqa: E402
 from api.enums import VideoStatus  # noqa: E402
 
 # PostgreSQL test database configuration
@@ -69,7 +70,7 @@ def _generate_test_db_name() -> str:
 def _create_test_database(db_name: str) -> str:
     """Create a test database and return its URL."""
     _validate_db_name(db_name)
-    admin_engine = sa.create_engine(TEST_PG_ADMIN_URL, isolation_level="AUTOCOMMIT")
+    admin_engine = sa.create_engine(sync_database_url(TEST_PG_ADMIN_URL), isolation_level="AUTOCOMMIT")
     with admin_engine.connect() as conn:
         # Drop if exists (shouldn't happen but just in case)
         conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{db_name}"'))
@@ -81,7 +82,7 @@ def _create_test_database(db_name: str) -> str:
 def _drop_test_database(db_name: str) -> None:
     """Drop a test database."""
     _validate_db_name(db_name)
-    admin_engine = sa.create_engine(TEST_PG_ADMIN_URL, isolation_level="AUTOCOMMIT")
+    admin_engine = sa.create_engine(sync_database_url(TEST_PG_ADMIN_URL), isolation_level="AUTOCOMMIT")
     with admin_engine.connect() as conn:
         # Try to terminate connections (may fail if not superuser, which is ok)
         try:
@@ -109,7 +110,7 @@ def _drop_test_database(db_name: str) -> None:
 
 def _create_tables(db_url: str) -> None:
     """Create all tables in the test database."""
-    engine = sa.create_engine(db_url)
+    engine = sa.create_engine(sync_database_url(db_url))
     metadata.create_all(engine)
     engine.dispose()
 

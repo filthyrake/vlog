@@ -15,6 +15,8 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 
+from api.db_urls import sync_database_url
+
 
 @pytest.fixture
 def alembic_config(empty_test_db_url):
@@ -38,7 +40,7 @@ class TestMigrations:
         command.upgrade(alembic_config, "head")
 
         # Verify database has expected tables
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         inspector = sa.inspect(engine)
         tables = inspector.get_table_names()
 
@@ -72,7 +74,7 @@ class TestMigrations:
         command.downgrade(alembic_config, "base")
 
         # Verify all tables are removed (except alembic_version)
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         inspector = sa.inspect(engine)
         tables = inspector.get_table_names()
 
@@ -97,7 +99,7 @@ class TestMigrations:
                 command.upgrade(alembic_config, revision)
 
                 # Verify alembic_version is updated
-                engine = sa.create_engine(empty_test_db_url)
+                engine = sa.create_engine(sync_database_url(empty_test_db_url))
                 with engine.connect() as conn:
                     result = conn.execute(sa.text("SELECT version_num FROM alembic_version"))
                     current_version = result.scalar()
@@ -113,7 +115,7 @@ class TestMigrations:
         # Apply all migrations
         command.upgrade(alembic_config, "head")
 
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         inspector = sa.inspect(engine)
 
         # Check videos table has unique constraint on slug
@@ -154,7 +156,7 @@ class TestMigrations:
         command.upgrade(alembic_config, "head")
 
         # Insert some test data
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         with engine.connect() as conn:
             # Insert a category
             conn.execute(
@@ -187,7 +189,7 @@ class TestMigrationVersion:
         command.upgrade(alembic_config, "head")
 
         # Check current revision
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         with engine.connect() as conn:
             result = conn.execute(sa.text("SELECT version_num FROM alembic_version"))
             current_version = result.scalar()
@@ -202,7 +204,7 @@ class TestMigrationVersion:
         command.upgrade(alembic_config, "head")
 
         # Get current version
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         with engine.connect() as conn:
             result = conn.execute(sa.text("SELECT version_num FROM alembic_version"))
             original_version = result.scalar()
@@ -232,7 +234,7 @@ class TestMigrationSafety:
         command.upgrade(alembic_config, "head")
 
         # Add test data
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         with engine.connect() as conn:
             conn.execute(
                 sa.text("INSERT INTO categories (name, slug) VALUES (:name, :slug)"),
@@ -259,7 +261,7 @@ class TestMigrationSafety:
             pytest.fail(f"Running migrations twice should be idempotent: {e}")
 
         # Verify database is still in good state
-        engine = sa.create_engine(empty_test_db_url)
+        engine = sa.create_engine(sync_database_url(empty_test_db_url))
         inspector = sa.inspect(engine)
         tables = inspector.get_table_names()
         assert "videos" in tables
