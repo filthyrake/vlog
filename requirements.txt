@@ -28,6 +28,6 @@ email-validator>=2.4.0
 authlib>=1.9.1
 jaraco-context>=6.1.2
 wheel>=0.48.0
-urllib3>=2.8.0
+urllib3>=2.8.1
 cryptography>=51.0.0
 python-json-logger>=4.2.0
